@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model clients {
+  id                Int                 @id @default(autoincrement())
+  first_name        String?             @db.VarChar
+  last_name         String?             @db.VarChar
+  email             String?             @db.VarChar
+  created_at        DateTime?           @default(now()) @db.Timestamp(6)
+  exams             exams[]
+  message_templates message_templates[]
+  messages          messages[]
+  parents           parents[]
+  phone_numbers     phone_numbers[]
+  students          students[]
+  students_exams    students_exams[]
+  users             users[]
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model exams {
+  id             String           @id @db.Char(36)
+  client_id      Int
+  name           String?          @db.VarChar
+  max_score      Int
+  created_at     DateTime?        @default(now()) @db.Timestamp(6)
+  clients        clients          @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students_exams students_exams[]
+
+  @@index([client_id])
+}
+
+model message_statuses {
+  id          Int        @id @default(autoincrement())
+  code        String     @unique @db.VarChar
+  description String?    @db.VarChar
+  messages    messages[]
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model message_templates {
+  id            Int       @id @default(autoincrement())
+  client_id     Int
+  name          String    @db.VarChar
+  template_text String
+  created_at    DateTime? @default(now()) @db.Timestamp(6)
+  updated_at    DateTime? @default(now()) @db.Timestamp(6)
+  clients       clients   @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([client_id])
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model messages {
+  id                  BigInt           @id @default(autoincrement())
+  client_id           Int
+  text                String
+  parent_id           String           @db.Char(36)
+  status_id           Int
+  external_message_id String?          @db.VarChar
+  retry_count         Int?             @default(0)
+  error_message       String?
+  created_at          DateTime?        @default(now()) @db.Timestamp(6)
+  updated_at          DateTime?        @default(now()) @db.Timestamp(6)
+  clients             clients          @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  parents             parents          @relation(fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  message_statuses    message_statuses @relation(fields: [status_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([client_id])
+  @@index([status_id])
+}
+
+model new_migration_table_name {
+  id     Int      @id @default(autoincrement())
+  name   String   @db.VarChar(255)
+  run_on DateTime @db.Timestamp(6)
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model parents {
+  id               String             @id @db.Char(36)
+  client_id        Int
+  first_name       String?            @db.VarChar
+  last_name        String?            @db.VarChar
+  email            String?            @db.VarChar
+  messages         messages[]
+  clients          clients            @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  phone_numbers    phone_numbers[]
+  students_parents students_parents[]
+
+  @@index([client_id, email])
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model phone_numbers {
+  id           Int       @id @default(autoincrement())
+  parent_id    String    @db.Char(36)
+  client_id    Int
+  phone_number String    @db.VarChar(20)
+  is_primary   Boolean?  @default(false)
+  created_at   DateTime? @default(now()) @db.Timestamp(6)
+  clients      clients   @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  parents      parents   @relation(fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([client_id])
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model students {
+  id               String             @id @db.Char(36)
+  client_id        Int
+  first_name       String?            @db.VarChar
+  last_name        String?            @db.VarChar
+  clients          clients            @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students_exams   students_exams[]
+  students_parents students_parents[]
+
+  @@index([client_id])
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model students_exams {
+  student_id     String    @db.Char(36)
+  exam_id        String    @db.Char(36)
+  client_id      Int
+  attempt_number Int       @default(1)
+  student_score  Int?
+  taken_at       DateTime? @default(now()) @db.Timestamp(6)
+  clients        clients   @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  exams          exams     @relation(fields: [exam_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students       students  @relation(fields: [student_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([student_id, exam_id, attempt_number])
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model students_parents {
+  student_id String   @db.Char(36)
+  parent_id  String   @db.Char(36)
+  is_primary Boolean? @default(false)
+  parents    parents  @relation(fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students   students @relation(fields: [student_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([student_id, parent_id])
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model users {
+  id         String    @id @db.Char(36)
+  client_id  Int
+  first_name String    @db.VarChar
+  last_name  String    @db.VarChar
+  email      String?   @db.VarChar
+  password   String?   @db.VarChar(255)
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+  clients    clients   @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([client_id])
+}
